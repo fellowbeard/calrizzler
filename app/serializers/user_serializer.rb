@@ -13,4 +13,13 @@ class UserSerializer
       email: @user.email,
     }
   end
+
+  def profile_json(avatar_url: nil)
+    as_json.merge(
+      phone: @user.phone,
+      bio: @user.bio,
+      active: @user.active,
+      avatar_url: avatar_url
+    )
+  end
 end

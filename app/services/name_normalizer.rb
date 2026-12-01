@@ -1,3 +1,5 @@
+# app/services/name_normalizer.rb
+
 class NameNormalizer
   ONES = {
     'zero' => 0,

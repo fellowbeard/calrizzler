@@ -11,29 +11,25 @@ class Api::V1::AuthController < Api::V1::BaseController
   end
 
   def register
-    user = nil
-
-    Account.transaction do
+    user = Account.transaction do
       account = Account.create!(registration_account_params)
 
-      user = account.users.create!(
+      owner = account.users.build(
         registration_user_params.merge(
           role: 'owner',
           active: true
         )
       )
+
+      owner.save!(context: :registration)
+      owner
     end
 
     render_authenticated_user(user, status: :created)
   rescue ActiveRecord::RecordInvalid => e
     render_validation_errors(e.record)
   rescue ActiveRecord::RecordNotUnique
-    render_error(
-      code: 'validation_failed',
-      message: 'Validation failed.',
-      status: :unprocessable_entity,
-      details: { email: ['has already been taken'] }
-    )
+    render_duplicate_email
   end
 
   private

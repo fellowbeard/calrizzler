@@ -74,6 +74,48 @@ RSpec.describe 'Api::V1::UserInvitations', type: :request do
       }
     end
 
+    it 'rejects missing invitation parameters' do
+      post '/api/v1/user_invitations',
+           params: {},
+           headers: owner_headers
+
+      expect(response).to have_http_status(:bad_request)
+      expect(json.dig('error', 'code')).to eq('bad_request')
+    end
+
+    it 'rejects malformed invitation parameters' do
+      post '/api/v1/user_invitations',
+           params: { invitation: 'invalid' },
+           headers: owner_headers
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'rejects a non-scalar email parameter' do
+      invitation_params[:invitation][:email] = ['staff@example.com']
+
+      expect do
+        post '/api/v1/user_invitations',
+             params: invitation_params,
+             headers: owner_headers
+      end.not_to change(UserInvitation, :count)
+
+      expect(response).to have_http_status(:bad_request)
+    end
+
+    it 'rejects a non-scalar role parameter' do
+      invitation_params[:invitation][:role] = ['owner']
+
+      expect do
+        post '/api/v1/user_invitations',
+             params: invitation_params,
+             headers: owner_headers
+      end.not_to change(UserInvitation, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'role')).to be_present
+    end
+
     it 'allows an owner to invite a staff member' do
       headers = owner_headers
 

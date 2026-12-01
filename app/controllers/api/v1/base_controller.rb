@@ -59,6 +59,15 @@ class Api::V1::BaseController < ActionController::API
     )
   end
 
+  def render_duplicate_email
+    render_error(
+      code: 'validation_failed',
+      message: 'Validation failed.',
+      status: :unprocessable_entity,
+      details: { email: ['has already been taken'] }
+    )
+  end
+
   def render_not_found(exception)
     Rails.logger.info("Not found: #{exception.message}")
 

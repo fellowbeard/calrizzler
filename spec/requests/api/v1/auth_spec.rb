@@ -56,6 +56,54 @@ RSpec.describe 'Api::V1::Auth', type: :request do
       expect(json['user']).not_to have_key('password_digest')
     end
 
+    it 'requires a first name' do
+      registration_params[:user].delete(:first_name)
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'first_name')).to be_present
+      expect(json['token']).to be_nil
+    end
+
+    it 'requires a last name' do
+      registration_params[:user].delete(:last_name)
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'last_name')).to be_present
+      expect(json['token']).to be_nil
+    end
+
+    it 'rejects whitespace-only names' do
+      registration_params[:user].merge!(
+        first_name: '   ',
+        last_name: '   '
+      )
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'first_name')).to be_present
+      expect(json.dig('error', 'details', 'last_name')).to be_present
+    end
+
+    it 'rolls back account and user creation when name validation fails' do
+      registration_params[:user][:first_name] = ''
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.to change(Account, :count).by(0)
+                                    .and change(User, :count).by(0)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+    end
+
     it 'returns a token that can access authenticated endpoints' do
       post '/api/v1/register', params: registration_params
 

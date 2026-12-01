@@ -50,7 +50,7 @@ RSpec.describe 'Rack::Attack rate limiting', type: :request do
   end
 
   describe 'POST /api/v1/register' do
-    it 'returns 429 after five registration attempts from the same IP' do
+    it 'returns 429 after ten registration attempts from the same IP' do
       headers = { 'REMOTE_ADDR' => ip_address }
 
       registration_params = {
@@ -67,7 +67,7 @@ RSpec.describe 'Rack::Attack rate limiting', type: :request do
         },
       }
 
-      5.times do
+      10.times do
         post '/api/v1/register',
              params: registration_params,
              headers: headers

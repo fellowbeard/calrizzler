@@ -21,6 +21,7 @@ class User < ApplicationRecord
   validates :email, uniqueness: true, presence: true
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
   validates :role, inclusion: { in: ROLES }
+  validates :first_name, :last_name, presence: true, on: :registration
 
   validate :avatar_must_be_valid
 
