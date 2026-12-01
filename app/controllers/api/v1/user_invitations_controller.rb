@@ -5,7 +5,7 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
   def index
     invitations = current_account.user_invitations.order(created_at: :desc)
 
-    render json: invitations
+    render json: invitations.map { |invitation| invitation_json(invitation) }
   end
 
   def create
@@ -26,7 +26,7 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
         .invite
         .deliver_now
 
-      render json: invitation, status: :created
+      render json: invitation_json(invitation), status: :created
     else
       render_validation_errors(invitation)
     end
@@ -36,13 +36,25 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
     invitation = find_invitation
 
     return render_invalid_invitation unless invitation
-    return render_unusable_invitation unless invitation.usable?
 
-    user = accept_invitation(invitation)
+    user = invitation.with_lock do
+      next unless invitation.usable?
 
-    render json: user, status: :created
+      accept_invitation(invitation)
+    end
+
+    return render_unusable_invitation unless user
+
+    render json: UserSerializer.new(user).as_json, status: :created
   rescue ActiveRecord::RecordInvalid => e
     render_validation_errors(e.record)
+  rescue ActiveRecord::RecordNotUnique
+    render_error(
+      code: 'validation_failed',
+      message: 'Validation failed.',
+      status: :unprocessable_entity,
+      details: { email: ['has already been taken'] }
+    )
   end
 
   private
@@ -92,7 +104,12 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
   end
 
   def invitation_params
-    params.require(:invitation).permit(:email, :role)
+    invitation = params.require(:invitation)
+
+    {
+      email: invitation[:email],
+      role: invitation[:role],
+    }
   end
 
   def accept_params
@@ -101,6 +118,22 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
       :last_name,
       :password,
       :password_confirmation
+    )
+  end
+
+  def invitation_json(invitation)
+    invitation.as_json(
+      only: [
+        :id,
+        :account_id,
+        :invited_by_id,
+        :email,
+        :role,
+        :expires_at,
+        :accepted_at,
+        :created_at,
+        :updated_at,
+      ]
     )
   end
 end

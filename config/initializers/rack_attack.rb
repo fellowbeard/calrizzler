@@ -13,6 +13,11 @@ class Rack::Attack
     request.ip if request.post? && request.path == "/api/v1/login"
   end
 
+  # Limit account registration attempts by IP address.
+  throttle("registration-attempts-by-ip", limit: 5, period: 1.hour) do |request|
+    request.ip if request.post? && request.path == "/api/v1/register"
+  end
+
   # Limit unauthenticated API requests by IP address.
   throttle(
     "unauthenticated-api-requests-by-ip",

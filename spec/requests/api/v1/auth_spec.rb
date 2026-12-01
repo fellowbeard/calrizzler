@@ -8,14 +8,188 @@ RSpec.describe 'Api::V1::Auth', type: :request do
       last_name: 'User',
       email: 'owner@example.com',
       role: 'owner',
-      password: 'password',
-      password_confirmation: 'password'
+      password: 'test-password-123',
+      password_confirmation: 'test-password-123'
     )
+  end
+
+  describe 'POST /api/v1/register' do
+    let(:registration_params) do
+      {
+        account: {
+          business_name: 'New Business',
+          timezone: 'America/Chicago',
+        },
+        user: {
+          first_name: 'Jane',
+          last_name: 'Doe',
+          email: 'jane@example.com',
+          password: 'test-password-123',
+          password_confirmation: 'test-password-123',
+        },
+      }
+    end
+
+    it 'creates an account and an active owner' do
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.to change(Account, :count).by(1)
+                                    .and change(User, :count).by(1)
+
+      expect(response).to have_http_status(:created)
+
+      owner = User.find_by!(email: 'jane@example.com')
+
+      expect(owner).to be_owner
+      expect(owner).to be_active
+      expect(owner.account.business_name).to eq('New Business')
+      expect(owner.account.timezone).to eq('America/Chicago')
+      expect(owner.authenticate('test-password-123')).to eq(owner)
+
+      expect(json['token']).to be_present
+      expect(json['user']).to include(
+        'id' => owner.id,
+        'account_id' => owner.account_id,
+        'role' => 'owner',
+        'email' => owner.email
+      )
+      expect(json['user']).not_to have_key('password_digest')
+    end
+
+    it 'returns a token that can access authenticated endpoints' do
+      post '/api/v1/register', params: registration_params
+
+      token = json['token']
+
+      get '/api/v1/me',
+          headers: { 'Authorization' => "Bearer #{token}" }
+
+      expect(response).to have_http_status(:ok)
+      expect(json['email']).to eq('jane@example.com')
+      expect(json['role']).to eq('owner')
+    end
+
+    it 'normalizes the owner information' do
+      registration_params[:user].merge!(
+        first_name: '  jane  ',
+        last_name: '  doe  ',
+        email: '  JANE@EXAMPLE.COM  '
+      )
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:created)
+      expect(json['user']).to include(
+        'first_name' => 'Jane',
+        'last_name' => 'Doe',
+        'email' => 'jane@example.com'
+      )
+    end
+
+    it 'rejects duplicate email addresses and rolls back account creation' do
+      registration_params[:user][:email] = user.email.upcase
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'email')).to be_present
+      expect(json['token']).to be_nil
+    end
+
+    it 'rejects invalid email addresses' do
+      registration_params[:user][:email] = 'invalid-email'
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'email')).to be_present
+    end
+
+    it 'rejects passwords shorter than 15 characters' do
+      registration_params[:user].merge!(
+        password: 'short',
+        password_confirmation: 'short'
+      )
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.not_to change(Account, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'password')).to be_present
+    end
+
+    it 'rejects missing passwords' do
+      registration_params[:user].delete(:password)
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'password')).to be_present
+    end
+
+    it 'requires password confirmation' do
+      registration_params[:user].delete(:password_confirmation)
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'password_confirmation')).to be_present
+    end
+
+    it 'rejects mismatched password confirmation' do
+      registration_params[:user][:password_confirmation] = 'different-password-123'
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'password_confirmation')).to be_present
+    end
+
+    it 'requires a business name' do
+      registration_params[:account][:business_name] = ''
+
+      expect do
+        post '/api/v1/register', params: registration_params
+      end.not_to change(User, :count)
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'business_name')).to be_present
+    end
+
+    it 'rejects invalid timezones' do
+      registration_params[:account][:timezone] = 'Invalid/Timezone'
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(json.dig('error', 'details', 'timezone')).to be_present
+    end
+
+    it 'ignores submitted roles, account IDs, and active status' do
+      registration_params[:user].merge!(
+        role: 'staff',
+        account_id: account.id,
+        active: false
+      )
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:created)
+
+      owner = User.find_by!(email: 'jane@example.com')
+
+      expect(owner).to be_owner
+      expect(owner).to be_active
+      expect(owner.account_id).not_to eq(account.id)
+    end
   end
 
   describe 'POST /api/v1/login' do
     it 'returns a token for valid credentials' do
-      post '/api/v1/login', params: { email: user.email, password: 'password' }
+      post '/api/v1/login', params: { email: user.email, password: 'test-password-123' }
 
       expect(response).to have_http_status(:ok)
       expect(json['token']).to be_present
@@ -36,7 +210,7 @@ RSpec.describe 'Api::V1::Auth', type: :request do
       post '/api/v1/login',
            params: {
              email: user.email,
-             password: 'password',
+             password: 'test-password-123',
            }
 
       expect(response).to have_http_status(:forbidden)
