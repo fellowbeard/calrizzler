@@ -12,7 +12,11 @@ class Api::V1::AuthController < Api::V1::BaseController
 
   def register
     user = Account.transaction do
-      account = Account.create!(registration_account_params)
+      account = Account.create!(
+        registration_account_params.merge(
+          onboarding_step: Account::ONBOARDING_STEPS[:welcome]
+        )
+      )
 
       owner = account.users.build(
         registration_user_params.merge(

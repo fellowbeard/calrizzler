@@ -260,6 +260,7 @@ RSpec.describe 'API V1 Availability', type: :request do
           headers: headers
 
       expect(response).to have_http_status(:not_found)
+      expect(json.dig('error', 'message')).to eq('Space not found.')
     end
   end
 end

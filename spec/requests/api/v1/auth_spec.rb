@@ -30,6 +30,44 @@ RSpec.describe 'Api::V1::Auth', type: :request do
       }
     end
 
+    it 'initializes onboarding for newly registered accounts' do
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:created)
+
+      owner = User.find_by!(email: 'jane@example.com')
+
+      expect(owner.account.onboarding_step).to eq(0)
+      expect(owner.account).to be_onboarding_required
+    end
+
+    it 'returns onboarding progress through the account endpoint' do
+      post '/api/v1/register', params: registration_params
+
+      token = json['token']
+
+      get '/api/v1/account',
+          headers: { 'Authorization' => "Bearer #{token}" }
+
+      expect(response).to have_http_status(:ok)
+      expect(json).to include(
+        'onboarding_step' => 0,
+        'onboarding_required' => true
+      )
+    end
+
+    it 'ignores submitted onboarding progress during registration' do
+      registration_params[:account][:onboarding_step] = 6
+
+      post '/api/v1/register', params: registration_params
+
+      expect(response).to have_http_status(:created)
+
+      owner = User.find_by!(email: 'jane@example.com')
+
+      expect(owner.account.onboarding_step).to eq(0)
+    end
+
     it 'creates an account and an active owner' do
       expect do
         post '/api/v1/register', params: registration_params

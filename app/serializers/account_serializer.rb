@@ -14,6 +14,8 @@ class AccountSerializer
       city: @account.city,
       state: @account.state,
       postal_code: @account.postal_code,
+      onboarding_step: @account.onboarding_step,
+      onboarding_required: @account.onboarding_required?,
       resources: @account.resources.map do |resource|
         ResourceSerializer.new(resource).as_json
       end,

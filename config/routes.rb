@@ -12,7 +12,9 @@ Rails.application.routes.draw do
 
       resources :clients, only: [:index, :show, :create, :update, :destroy]
 
-      resource :account, only: [:show, :update]
+      resource :account, only: [:show, :update] do
+        patch :advance_onboarding
+      end
 
       resources :working_hours, only: [:index, :create, :update, :destroy] do
         collection do
