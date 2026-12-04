@@ -5,7 +5,7 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
   def index
     invitations = current_account.user_invitations.order(created_at: :desc)
 
-    render json: invitations
+    render json: invitations.map { |invitation| UserInvitationSerializer.new(invitation).as_json }
   end
 
   def create
@@ -15,7 +15,7 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
       account: current_account,
       invited_by: current_user,
       email: invitation_params[:email],
-      role: invitation_params[:role],
+      role: invitation_role,
       token_digest: token_data[:digest],
       expires_at: 2.days.from_now
     )
@@ -26,7 +26,7 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
         .invite
         .deliver_now
 
-      render json: invitation, status: :created
+      render json: UserInvitationSerializer.new(invitation).as_json, status: :created
     else
       render_validation_errors(invitation)
     end
@@ -36,13 +36,20 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
     invitation = find_invitation
 
     return render_invalid_invitation unless invitation
-    return render_unusable_invitation unless invitation.usable?
 
-    user = accept_invitation(invitation)
+    user = invitation.with_lock do
+      next unless invitation.usable?
 
-    render json: user, status: :created
+      accept_invitation(invitation)
+    end
+
+    return render_unusable_invitation unless user
+
+    render json: UserSerializer.new(user).as_json, status: :created
   rescue ActiveRecord::RecordInvalid => e
     render_validation_errors(e.record)
+  rescue ActiveRecord::RecordNotUnique
+    render_duplicate_email
   end
 
   private
@@ -56,21 +63,17 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
   end
 
   def accept_invitation(invitation)
-    user = nil
+    user = User.create!(
+      account: invitation.account,
+      first_name: accept_params[:first_name],
+      last_name: accept_params[:last_name],
+      email: invitation.email,
+      role: invitation.role,
+      password: accept_params[:password],
+      password_confirmation: accept_params[:password_confirmation]
+    )
 
-    User.transaction do
-      user = User.create!(
-        account: invitation.account,
-        first_name: accept_params[:first_name],
-        last_name: accept_params[:last_name],
-        email: invitation.email,
-        role: invitation.role,
-        password: accept_params[:password],
-        password_confirmation: accept_params[:password_confirmation]
-      )
-
-      invitation.update!(accepted_at: Time.current)
-    end
+    invitation.update!(accepted_at: Time.current)
 
     user
   end
@@ -92,7 +95,13 @@ class Api::V1::UserInvitationsController < Api::V1::BaseController
   end
 
   def invitation_params
-    params.require(:invitation).permit(:email, :role)
+    params.expect(invitation: [:email])
+  end
+
+  def invitation_role
+    role = params.dig(:invitation, :role)
+
+    role if role.is_a?(String)
   end
 
   def accept_params

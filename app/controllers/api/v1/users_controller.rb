@@ -77,9 +77,7 @@ class Api::V1::UsersController < Api::V1::BaseController
   private
 
   def user_json(user)
-    user.as_json(
-      only: [:id, :account_id, :role, :first_name, :last_name, :email, :phone, :bio, :active]
-    ).merge(
+    UserSerializer.new(user).profile_json(
       avatar_url: user.avatar.attached? ? url_for(user.avatar) : nil
     )
   end

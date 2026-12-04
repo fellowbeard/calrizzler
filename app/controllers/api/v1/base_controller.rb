@@ -59,12 +59,24 @@ class Api::V1::BaseController < ActionController::API
     )
   end
 
+  def render_duplicate_email
+    render_error(
+      code: 'validation_failed',
+      message: 'Validation failed.',
+      status: :unprocessable_entity,
+      details: { email: ['has already been taken'] }
+    )
+  end
+
   def render_not_found(exception)
     Rails.logger.info("Not found: #{exception.message}")
 
+    model_name = exception.model&.titleize || 'Record'
+    model_name = 'Space' if model_name == 'Resource'
+
     render_error(
       code: 'not_found',
-      message: "#{exception.model&.titleize || 'Record'} not found.",
+      message: "#{model_name} not found.",
       status: :not_found
     )
   end

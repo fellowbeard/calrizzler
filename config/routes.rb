@@ -2,6 +2,7 @@ Rails.application.routes.draw do
   namespace :api do
     namespace :v1 do
       post "login", to: "auth#login"
+      post "register", to: "auth#register"
       get "me", to: "users#me"
       get "calendar", to: "appointments#calendar"
       get "availability", to: "availability#index"
@@ -11,7 +12,9 @@ Rails.application.routes.draw do
 
       resources :clients, only: [:index, :show, :create, :update, :destroy]
 
-      resource :account, only: [:show, :update]
+      resource :account, only: [:show, :update] do
+        patch :advance_onboarding
+      end
 
       resources :working_hours, only: [:index, :create, :update, :destroy] do
         collection do

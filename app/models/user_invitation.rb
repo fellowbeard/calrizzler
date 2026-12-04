@@ -5,11 +5,15 @@ class UserInvitation < ApplicationRecord
   belongs_to :invited_by, class_name: 'User', inverse_of: :user_invitations
 
   validates :email, presence: true
+  validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }, allow_blank: true
   validates :role, inclusion: { in: INVITABLE_ROLES }
   validates :token_digest, presence: true, uniqueness: true
   validates :expires_at, presence: true
+
   validate :email_must_not_already_exist, on: :create
   validate :inviter_must_belong_to_same_account
+
+  before_validation :format_email
 
   def expired?
     expires_at <= Time.current
@@ -24,6 +28,10 @@ class UserInvitation < ApplicationRecord
   end
 
   private
+
+  def format_email
+    self.email = TextFormatter.email(email)
+  end
 
   def email_must_not_already_exist
     return unless User.exists?(email: email)

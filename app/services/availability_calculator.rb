@@ -10,7 +10,7 @@ class AvailabilityCalculator
     @timezone = Time.find_zone!(@account.timezone)
 
     raise ArgumentError, 'Duration must be positive' unless duration_minutes.to_i.positive?
-    raise ArgumentError, 'Resource must belong to account' unless resource.account_id == @account.id
+    raise ArgumentError, 'Space must belong to account' unless resource.account_id == @account.id
   end
 
   # Every slot inside the provider's working hours, ignoring time off and bookings.

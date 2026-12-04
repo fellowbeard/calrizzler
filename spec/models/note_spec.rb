@@ -4,7 +4,7 @@ RSpec.describe Note, type: :model do
   let(:account) { Account.create!(business_name: 'Acme') }
   let(:user) do
     account.users.create!(first_name: 'Jane', last_name: 'Doe', email: 'jane@example.com', role: 'owner',
-                          password: 'password', password_confirmation: 'password')
+                          password: 'test-password-123', password_confirmation: 'test-password-123')
   end
   let(:client) do
     account.clients.create!(first_name: 'John', last_name: 'Client', email: 'john@example.com', user: user)

@@ -17,6 +17,7 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
     reset = find_password_reset
 
     return render_invalid_token unless reset&.usable?
+    return render_missing_password if password_params[:password].blank?
 
     reset_password!(reset)
 
@@ -30,7 +31,7 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
   private
 
   def normalized_email
-    params[:email].to_s.strip.downcase
+    TextFormatter.email(params[:email])
   end
 
   def password_params
@@ -75,5 +76,14 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
         password_reset.update!(used_at: Time.current)
       end
     end
+  end
+
+  def render_missing_password
+    render_error(
+      code: 'validation_failed',
+      message: 'Validation failed.',
+      status: :unprocessable_entity,
+      details: { password: ["can't be blank"] }
+    )
   end
 end
