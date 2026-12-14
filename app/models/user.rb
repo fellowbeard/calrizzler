@@ -35,6 +35,8 @@ class User < ApplicationRecord
 
   before_validation :format_user
 
+  after_update :invalidate_password_resets, if: :saved_change_to_password_digest?
+
   scope :active, lambda { where(active: true) }
 
   def owner?
@@ -54,6 +56,12 @@ class User < ApplicationRecord
   end
 
   private
+
+  def invalidate_password_resets
+    password_resets.where(used_at: nil).find_each do |password_reset|
+      password_reset.update!(used_at: Time.current)
+    end
+  end
 
   def password_being_set?
     new_record? || !password.nil?

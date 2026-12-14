@@ -4,7 +4,7 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
   RESET_EXPIRATION = 1.hour
 
   def create
-    user = User.find_by(email: normalized_email)
+    user = User.active.find_by(email: normalized_email)
 
     create_password_reset(user) if user
 
@@ -18,8 +18,7 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
 
     return render_invalid_token unless reset&.usable?
     return render_missing_password if password_params[:password].blank?
-
-    reset_password!(reset)
+    return render_invalid_token unless reset_password!(reset)
 
     render json: {
       message: 'Password has been reset successfully.',
@@ -41,10 +40,16 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
   def create_password_reset(user)
     token_data = SecureToken.generate
 
-    reset = user.password_resets.create!(
-      token_digest: token_data[:digest],
-      expires_at: RESET_EXPIRATION.from_now
-    )
+    reset = user.with_lock do
+      next unless user.active?
+
+      user.password_resets.create!(
+        token_digest: token_data[:digest],
+        expires_at: RESET_EXPIRATION.from_now
+      )
+    end
+
+    return unless reset
 
     PasswordResetMailer.with(
       password_reset: reset,
@@ -67,14 +72,16 @@ class Api::V1::PasswordResetsController < Api::V1::BaseController
   end
 
   def reset_password!(reset)
-    PasswordReset.transaction do
-      reset.user.update!(password_params)
+    user = reset.user
 
-      reset.user.password_resets
-           .where(used_at: nil)
-           .find_each do |password_reset|
-        password_reset.update!(used_at: Time.current)
-      end
+    user.with_lock do
+      reset.reload
+
+      next false unless user.active? && reset.usable?
+
+      user.update!(password_params)
+
+      true
     end
   end
 
