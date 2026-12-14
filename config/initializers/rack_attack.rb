@@ -13,6 +13,26 @@ class Rack::Attack
     request.ip if request.post? && request.path == "/api/v1/login"
   end
 
+  # Limit registration attempts to ten requests every fifteen minutes.
+  throttle("registration-attempts-by-ip", limit: 10, period: 15.minutes) do |request|
+    request.ip if request.post? && request.path == "/api/v1/register"
+  end
+
+  # Limit password reset requests.
+  throttle("password-reset-requests-by-ip", limit: 5, period: 15.minutes) do |request|
+    request.ip if request.post? && request.path == "/api/v1/password_resets"
+  end
+
+  # Limit password reset confirmation attempts.
+  throttle("password-reset-confirmations-by-ip", limit: 10, period: 15.minutes) do |request|
+    request.ip if request.post? && request.path == "/api/v1/password_resets/confirm"
+  end
+
+  # Limit invitation acceptance attempts.
+  throttle("invitation-acceptance-by-ip", limit: 10, period: 15.minutes) do |request|
+    request.ip if request.post? && request.path == "/api/v1/user_invitations/accept"
+  end
+
   # Limit unauthenticated API requests by IP address.
   throttle(
     "unauthenticated-api-requests-by-ip",

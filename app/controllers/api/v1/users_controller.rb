@@ -26,12 +26,14 @@ class Api::V1::UsersController < Api::V1::BaseController
   def update
     attributes = user_params
 
-    return unless valid_password_change?(attributes)
+    @user.with_lock do
+      next unless valid_password_change?(attributes)
 
-    if @user.update(attributes)
-      render json: user_json(@user)
-    else
-      render_validation_errors(@user)
+      if @user.update(attributes)
+        render json: user_json(@user)
+      else
+        render_validation_errors(@user)
+      end
     end
   end
 
@@ -77,9 +79,7 @@ class Api::V1::UsersController < Api::V1::BaseController
   private
 
   def user_json(user)
-    user.as_json(
-      only: [:id, :account_id, :role, :first_name, :last_name, :email, :phone, :bio, :active]
-    ).merge(
+    UserSerializer.new(user).profile_json(
       avatar_url: user.avatar.attached? ? url_for(user.avatar) : nil
     )
   end
@@ -114,7 +114,6 @@ class Api::V1::UsersController < Api::V1::BaseController
 
   def valid_password_change?(attributes)
     return true unless attributes.key?(:password) || attributes.key?(:password_confirmation)
-
     return false unless password_change_allowed?
     return false unless current_password_valid?
     return false unless new_password_valid?(attributes)
@@ -130,17 +129,19 @@ class Api::V1::UsersController < Api::V1::BaseController
       message: 'You can only change your own password.',
       status: :forbidden
     )
+
     false
   end
 
   def current_password_valid?
-    return true if current_user.authenticate(params.dig(:user, :current_password))
+    return true if @user.authenticate(params.dig(:user, :current_password))
 
     render_error(
       code: 'invalid_current_password',
       message: 'Current password is incorrect.',
       status: :unprocessable_entity
     )
+
     false
   end
 
@@ -151,6 +152,7 @@ class Api::V1::UsersController < Api::V1::BaseController
         message: 'New password is required.',
         status: :unprocessable_entity
       )
+
       return false
     end
 
@@ -161,6 +163,7 @@ class Api::V1::UsersController < Api::V1::BaseController
       message: 'Password confirmation does not match.',
       status: :unprocessable_entity
     )
+
     false
   end
 

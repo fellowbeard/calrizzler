@@ -50,7 +50,7 @@ ActiveRecord::Base.transaction do
   # Users
   # --------------------------------------------------
 
-  development_password = '12'
+  development_password = 'devpassword12345'
 
   jane = User.create!(
     account: account_one,

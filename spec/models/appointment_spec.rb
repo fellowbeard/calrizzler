@@ -9,8 +9,8 @@ RSpec.describe Appointment, type: :model do
       last_name: 'One',
       email: 'owner@example.com',
       role: 'owner',
-      password: 'password',
-      password_confirmation: 'password'
+      password: 'test-password-123',
+      password_confirmation: 'test-password-123'
     )
   end
 

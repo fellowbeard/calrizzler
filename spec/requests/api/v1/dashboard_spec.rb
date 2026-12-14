@@ -13,8 +13,8 @@ RSpec.describe 'Api::V1::Dashboard', type: :request do
       last_name: 'Example',
       email: 'owner@example.com',
       role: 'owner',
-      password: 'password',
-      password_confirmation: 'password'
+      password: 'test-password-123',
+      password_confirmation: 'test-password-123'
     )
   end
 
@@ -24,8 +24,8 @@ RSpec.describe 'Api::V1::Dashboard', type: :request do
       last_name: 'Example',
       email: 'staff@example.com',
       role: 'staff',
-      password: 'password',
-      password_confirmation: 'password'
+      password: 'test-password-123',
+      password_confirmation: 'test-password-123'
     )
   end
 

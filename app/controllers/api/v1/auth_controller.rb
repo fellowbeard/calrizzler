@@ -1,5 +1,5 @@
 class Api::V1::AuthController < Api::V1::BaseController
-  skip_before_action :require_current_user, only: [:login]
+  skip_before_action :require_current_user, only: [:login, :register]
 
   def login
     user = find_user
@@ -7,20 +7,68 @@ class Api::V1::AuthController < Api::V1::BaseController
     return render_invalid_credentials unless valid_credentials?(user)
     return render_account_deactivated unless user.active?
 
-    token = JwtService.encode(user_id: user.id)
+    render_authenticated_user(user)
+  end
 
-    render json: {
-      token: token,
-      user: user.as_json(
-        only: [:id, :account_id, :role, :first_name, :last_name, :email]
-      ),
-    }
+  def register
+    user = Account.transaction do
+      account = Account.create!(
+        registration_account_params.merge(
+          onboarding_step: Account::ONBOARDING_STEPS[:welcome]
+        )
+      )
+
+      owner = account.users.build(
+        registration_user_params.merge(
+          role: 'owner',
+          active: true
+        )
+      )
+
+      owner.save!(context: :registration)
+      owner
+    end
+
+    render_authenticated_user(user, status: :created)
+  rescue ActiveRecord::RecordInvalid => e
+    render_validation_errors(e.record)
+  rescue ActiveRecord::RecordNotUnique
+    render_duplicate_email
   end
 
   private
 
+  def registration_account_params
+    params.require(:account).permit(
+      :business_name,
+      :timezone
+    )
+  end
+
+  def registration_user_params
+    params.require(:user).permit(
+      :first_name,
+      :last_name,
+      :email,
+      :password,
+      :password_confirmation
+    )
+  end
+
+  def render_authenticated_user(user, status: :ok)
+    token = JwtService.encode(user_id: user.id)
+
+    render json: {
+      token: token,
+      user: UserSerializer.new(user).as_json,
+    }, status: status
+  end
+
   def find_user
-    User.find_by(email: params[:email]&.strip&.downcase)
+    email = TextFormatter.email(params[:email])
+    return if email.blank?
+
+    User.find_by(email: email)
   end
 
   def valid_credentials?(user)

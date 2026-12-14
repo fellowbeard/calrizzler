@@ -4,7 +4,6 @@ class Api::V1::ServicesController < Api::V1::BaseController
 
   def index
     services = current_account.services.active.alphabetical
-
     render json: services.map { |service| ServiceSerializer.new(service).as_json }
   end
 
@@ -15,11 +14,18 @@ class Api::V1::ServicesController < Api::V1::BaseController
   def create
     service = current_account.services.new(service_params)
 
-    if service.save
-      render json: ServiceSerializer.new(service).as_json, status: :created
-    else
-      render_validation_errors(service, code: 'service_validation_failed')
+    Service.transaction do
+      service.save!
+
+      current_user.user_services.create!(
+        service: service,
+        price: service.price
+      )
     end
+
+    render json: ServiceSerializer.new(service).as_json, status: :created
+  rescue ActiveRecord::RecordInvalid => e
+    render_validation_errors(e.record, code: 'service_validation_failed')
   end
 
   def update
@@ -42,7 +48,6 @@ class Api::V1::ServicesController < Api::V1::BaseController
 
   def archived
     services = current_account.services.archived.alphabetical
-
     render json: services.map { |service| ServiceSerializer.new(service).as_json }
   end
 

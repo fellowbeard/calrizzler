@@ -1,8 +1,17 @@
 FactoryBot.define do
   factory :password_reset do
-    user { nil }
-    token_digest { 'MyString' }
-    expires_at { '2026-08-24 14:01:36' }
-    used_at { '2026-08-24 14:01:36' }
+    association :user
+
+    token_digest { SecureToken.generate[:digest] }
+    expires_at { 1.hour.from_now }
+    used_at { nil }
+
+    trait :expired do
+      expires_at { 1.minute.ago }
+    end
+
+    trait :used do
+      used_at { 1.minute.ago }
+    end
   end
 end

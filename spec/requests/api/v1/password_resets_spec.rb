@@ -11,8 +11,8 @@ RSpec.describe 'Password Resets API', type: :request do
     User.create!(
       account: account,
       email: 'user@example.com',
-      password: 'old-password',
-      password_confirmation: 'old-password',
+      password: 'old-test-password-123',
+      password_confirmation: 'old-test-password-123',
       role: 'owner'
     )
   end
@@ -89,8 +89,8 @@ RSpec.describe 'Password Resets API', type: :request do
       post '/api/v1/password_resets/confirm',
            params: {
              token: token,
-             password: 'new-password',
-             password_confirmation: 'new-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'new-test-password-123',
            }
 
       expect(response).to have_http_status(:ok)
@@ -98,8 +98,8 @@ RSpec.describe 'Password Resets API', type: :request do
       user.reload
       reset.reload
 
-      expect(user.authenticate('new-password')).to eq(user)
-      expect(user.authenticate('old-password')).to be_falsey
+      expect(user.authenticate('new-test-password-123')).to eq(user)
+      expect(user.authenticate('old-test-password-123')).to be_falsey
       expect(reset.used_at).to be_present
       expect(reset.usable?).to be(false)
     end
@@ -113,13 +113,13 @@ RSpec.describe 'Password Resets API', type: :request do
       post '/api/v1/password_resets/confirm',
            params: {
              token: token,
-             password: 'new-password',
-             password_confirmation: 'new-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'new-test-password-123',
            }
 
       expect(response).to have_http_status(:unprocessable_entity)
 
-      expect(user.reload.authenticate('old-password')).to eq(user)
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
     end
 
     it 'rejects an already-used token' do
@@ -131,21 +131,21 @@ RSpec.describe 'Password Resets API', type: :request do
       post '/api/v1/password_resets/confirm',
            params: {
              token: token,
-             password: 'new-password',
-             password_confirmation: 'new-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'new-test-password-123',
            }
 
       expect(response).to have_http_status(:unprocessable_entity)
 
-      expect(user.reload.authenticate('old-password')).to eq(user)
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
     end
 
     it 'rejects an invalid token' do
       post '/api/v1/password_resets/confirm',
            params: {
              token: 'definitely-not-a-real-token',
-             password: 'new-password',
-             password_confirmation: 'new-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'new-test-password-123',
            }
 
       expect(response).to have_http_status(:unprocessable_entity)
@@ -154,7 +154,7 @@ RSpec.describe 'Password Resets API', type: :request do
         'message' => 'Invalid or expired password reset token.'
       )
 
-      expect(user.reload.authenticate('old-password')).to eq(user)
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
     end
 
     it 'does not consume the token when password validation fails' do
@@ -163,15 +163,15 @@ RSpec.describe 'Password Resets API', type: :request do
       post '/api/v1/password_resets/confirm',
            params: {
              token: token,
-             password: 'new-password',
-             password_confirmation: 'different-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'different-test-password-123',
            }
 
       expect(response).to have_http_status(:unprocessable_entity)
       expect(response.parsed_body.dig('error', 'code')).to eq('validation_failed')
       expect(response.parsed_body.dig('error', 'details', 'password_confirmation')).to be_present
 
-      expect(user.reload.authenticate('old-password')).to eq(user)
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
       expect(reset.reload.used_at).to be_nil
       expect(reset.usable?).to be(true)
     end
@@ -183,8 +183,8 @@ RSpec.describe 'Password Resets API', type: :request do
       post '/api/v1/password_resets/confirm',
            params: {
              token: first_token,
-             password: 'new-password',
-             password_confirmation: 'new-password',
+             password: 'new-test-password-123',
+             password_confirmation: 'new-test-password-123',
            }
 
       expect(response).to have_http_status(:ok)
@@ -196,6 +196,46 @@ RSpec.describe 'Password Resets API', type: :request do
       expect(second_reset.used_at).to be_present
       expect(first_reset.usable?).to be(false)
       expect(second_reset.usable?).to be(false)
+    end
+
+    it 'does not consume the token when the password is missing' do
+      reset, token = create_reset_for(user)
+
+      post '/api/v1/password_resets/confirm',
+           params: { token: token }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(reset.reload.used_at).to be_nil
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
+    end
+
+    it 'does not consume the token when confirmation is missing' do
+      reset, token = create_reset_for(user)
+
+      post '/api/v1/password_resets/confirm',
+           params: {
+             token: token,
+             password: 'new-test-password-123',
+           }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(reset.reload.used_at).to be_nil
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
+    end
+
+    it 'does not consume the token when the password is too short' do
+      reset, token = create_reset_for(user)
+
+      post '/api/v1/password_resets/confirm',
+           params: {
+             token: token,
+             password: 'short',
+             password_confirmation: 'short',
+           }
+
+      expect(response).to have_http_status(:unprocessable_entity)
+      expect(reset.reload.used_at).to be_nil
+      expect(user.reload.authenticate('old-test-password-123')).to eq(user)
     end
   end
 end

@@ -5,8 +5,8 @@ FactoryBot.define do
     last_name { 'User' }
     sequence(:email) { |n| "user#{n}@example.com" }
     role { 'owner' }
-    password { 'password' }
-    password_confirmation { 'password' }
+    password { 'test-password-123' }
+    password_confirmation { 'test-password-123' }
     active { true }
 
     trait :staff do

@@ -219,7 +219,7 @@ RSpec.describe AvailabilityCalculator do
 
     expect do
       slots(selected_resource: other_resource)
-    end.to raise_error(ArgumentError, 'Resource must belong to account')
+    end.to raise_error(ArgumentError, 'Space must belong to account')
   end
 
   it 'returns UTC timestamps' do
