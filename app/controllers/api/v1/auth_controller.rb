@@ -1,5 +1,17 @@
 class Api::V1::AuthController < Api::V1::BaseController
-  skip_before_action :require_current_user, only: [:login, :register]
+  skip_before_action :require_current_user, only: [:identify, :login, :register]
+
+  def identify
+    email = normalized_identification_email
+
+    return render_invalid_email unless email
+
+    response.headers['Cache-Control'] = 'no-store'
+
+    render json: {
+      next_step: identification_next_step(email),
+    }, status: :ok
+  end
 
   def login
     user = find_user
@@ -37,6 +49,41 @@ class Api::V1::AuthController < Api::V1::BaseController
   end
 
   private
+
+  def normalized_identification_email
+    return unless params[:email].is_a?(String)
+
+    email = TextFormatter.email(params[:email])
+
+    return if email.blank?
+    return if email.bytesize > 254
+    return unless URI::MailTo::EMAIL_REGEXP.match?(email)
+
+    email
+  end
+
+  def identification_next_step(email)
+    return 'login' if User.exists?(email: email)
+    return 'invitation' if pending_invitation?(email)
+
+    'register'
+  end
+
+  def pending_invitation?(email)
+    UserInvitation
+      .where(email: email, accepted_at: nil)
+      .where('expires_at > ?', Time.current)
+      .exists?
+  end
+
+  def render_invalid_email
+    render_error(
+      code: 'validation_failed',
+      message: 'Please enter a valid email address.',
+      status: :unprocessable_entity,
+      details: { email: ['is invalid'] }
+    )
+  end
 
   def registration_account_params
     params.require(:account).permit(

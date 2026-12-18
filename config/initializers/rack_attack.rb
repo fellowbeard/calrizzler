@@ -8,6 +8,11 @@ class Rack::Attack
     ["127.0.0.1", "::1"].include?(request.ip)
   end
 
+  # Limit email identification requests.
+  throttle("email-identification-by-ip", limit: 10, period: 5.minutes) do |request|
+    request.ip if request.post? && request.path == "/api/v1/auth/identify"
+  end
+
   # Limit login attempts to five requests every five minutes per IP address.
   throttle("login-attempts-by-ip", limit: 5, period: 5.minutes) do |request|
     request.ip if request.post? && request.path == "/api/v1/login"
